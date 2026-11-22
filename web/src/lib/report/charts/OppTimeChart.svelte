@@ -6,13 +6,15 @@
 	import { m } from '../messages.ts';
 	import { date, num, rating, timeTicks } from '../format.ts';
 	import type { FormatData } from '../types.ts';
-	import { TEAL, FAINT, ORANGE, PAD, toDate, timeTickCount } from './common.ts';
+	import { TEAL, FAINT, ORANGE, PAD, dayKey, groupByDay, toDate, timeTickCount } from './common.ts';
 	import Legend from './Legend.svelte';
 
 	let { d }: { d: FormatData } = $props();
 	const rows = $derived(d.opponent_level.map((r) => ({ ...r, date: toDate(r.date) })));
 	const rolling = $derived(rows.filter((r) => r.opp_rolling != null));
 	const mine = $derived(rows.filter((r) => r.rating_before != null));
+	// Matches of one day sit almost on top of each other: the tooltip lists the whole day.
+	const byDay = $derived(groupByDay(rows));
 	// Range covering every opponent dot and your rating, with some room above and below.
 	const yDomain = $derived.by(() => {
 		const ys = [...rows.map((r) => r.opp_rating_avg), ...mine.map((r) => r.rating_before as number)];
@@ -54,11 +56,15 @@
 		</Layer>
 		<Tooltip.Root>
 			{#snippet children({ data })}
+				{@const day = byDay.get(dayKey(data.date)) ?? [data]}
+				{@const end = day[day.length - 1]}
 				<Tooltip.Header value={date(data.date)} />
 				<Tooltip.List>
-					<Tooltip.Item label={data.opponents} value={rating(data.opp_rating_avg)} color={FAINT} />
-					<Tooltip.Item label={m().charts.oppLevel(d.summary.rolling_window)} value={rating(data.opp_rolling)} color={ORANGE} />
-					<Tooltip.Item label={m().charts.yourRating} value={rating(data.rating_before)} color={TEAL} />
+					{#each day as r, i (i)}
+						<Tooltip.Item label={r.opponents} value={rating(r.opp_rating_avg)} color={FAINT} />
+					{/each}
+					<Tooltip.Item label={m().charts.oppLevel(d.summary.rolling_window)} value={rating(end.opp_rolling)} color={ORANGE} />
+					<Tooltip.Item label={m().charts.yourRating} value={rating(day[0].rating_before)} color={TEAL} />
 				</Tooltip.List>
 			{/snippet}
 		</Tooltip.Root>

@@ -33,3 +33,16 @@ export function thinTicks<T>(values: T[], width: number, px = 64): T[] {
 	const k = Math.max(1, Math.ceil(values.length / Math.max(1, Math.floor(width / px))));
 	return values.filter((_, i) => i % k === 0);
 }
+
+/** Rows grouped by calendar day (key: `dayKey(date)`), in their original order. */
+export const dayKey = (d: Date) => d.toDateString();
+export function groupByDay<T extends { date: Date }>(rows: T[]): Map<string, T[]> {
+	const out = new Map<string, T[]>();
+	for (const r of rows) {
+		const k = dayKey(r.date);
+		const list = out.get(k);
+		if (list) list.push(r);
+		else out.set(k, [r]);
+	}
+	return out;
+}

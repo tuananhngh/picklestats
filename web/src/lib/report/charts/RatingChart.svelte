@@ -7,7 +7,7 @@
 	import { m } from '../messages.ts';
 	import { date, num, rating, signed, timeTicks } from '../format.ts';
 	import type { FormatData } from '../types.ts';
-	import { TEAL, MUTED, ORANGE, PAD, SURFACE, rangeStart, signColor, toDate, timeTickCount } from './common.ts';
+	import { TEAL, MUTED, ORANGE, PAD, SURFACE, dayKey, groupByDay, rangeStart, signColor, toDate, timeTickCount } from './common.ts';
 	import Legend from './Legend.svelte';
 	import RangeButtons, { type Range } from './RangeButtons.svelte';
 
@@ -42,12 +42,8 @@
 			{ date: new Date(t1), rating: t.end }
 		];
 	});
-	// The tooltip can be given a point of the rating line: show the match nearest to it.
-	function nearestMatch(at: Date) {
-		let best = dots[0];
-		for (const x of dots) if (Math.abs(x.date.getTime() - at.getTime()) < Math.abs(best.date.getTime() - at.getTime())) best = x;
-		return best;
-	}
+	// Matches of one day sit almost on top of each other: the tooltip lists the whole day.
+	const byDay = $derived(groupByDay(dots));
 	const yDomain = $derived.by(() => {
 		const ys = [...line.map((r) => r.rating), ...dots.map((x) => x.rating)];
 		const lo = Math.min(...ys),
@@ -112,14 +108,27 @@
 			</Layer>
 			<Tooltip.Root>
 				{#snippet children({ data })}
-					{@const mt = data.game_scores ? data : nearestMatch(data.date)}
-					{#if mt}
+					{@const day = byDay.get(dayKey(data.date)) ?? [data]}
+					{#if day.length === 1}
+						{@const mt = day[0]}
 						<Tooltip.Header value={`${mt.won ? m().charts.win : m().charts.loss} · ${date(mt.date)}`} />
 						<Tooltip.List>
 							<Tooltip.Item label={m().col.score} value={mt.game_scores} />
 							<Tooltip.Item label={m().charts.vs} value={mt.opponents} />
 							<Tooltip.Item label={m().col.ratingChange} value={signed(mt.rating_impact)} color={signColor(mt.won)} />
 							<Tooltip.Item label={m().charts.ratingAxis} value={rating(mt.rating)} />
+						</Tooltip.List>
+					{:else}
+						<Tooltip.Header value={date(data.date)} />
+						<Tooltip.List>
+							{#each day as mt, i (i)}
+								<Tooltip.Item
+									label={`${mt.won ? m().charts.win : m().charts.loss} ${mt.game_scores} ${m().charts.vs} ${mt.opponents}`}
+									value={signed(mt.rating_impact)}
+									color={signColor(mt.won)}
+								/>
+							{/each}
+							<Tooltip.Item label={m().charts.ratingAxis} value={rating(day[day.length - 1].rating)} />
 						</Tooltip.List>
 					{/if}
 				{/snippet}
